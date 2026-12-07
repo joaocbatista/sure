@@ -1,10 +1,9 @@
 require "test_helper"
 
-RakeTaskTestHelper.load_task("evals:ci_regression", "evals")
-
 class EvalsRakeTest < ActiveSupport::TestCase
   setup do
-    RakeTaskTestHelper.prepare("evals:ci_regression")
+    Rails.application.load_tasks unless Rake::Task.task_defined?("evals:ci_regression")
+    Rake::Task["evals:ci_regression"].reenable
   end
 
   test "a missing dataset fails the regression gate when recordings are required, and skips otherwise" do

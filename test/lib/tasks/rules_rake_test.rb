@@ -1,12 +1,11 @@
 require "test_helper"
 
-RakeTaskTestHelper.load_task("rules:apply_all", "rules")
-
 class RulesRakeTest < ActiveJob::TestCase
   include EntriesTestHelper
 
   setup do
-    RakeTaskTestHelper.prepare("rules:apply_all")
+    Rails.application.load_tasks unless Rake::Task.task_defined?("rules:apply_all")
+    Rake::Task["rules:apply_all"].reenable
 
     @family = families(:empty)
     @account = @family.accounts.create!(name: "Test Account", balance: 1000, currency: "USD", accountable: Depository.new)

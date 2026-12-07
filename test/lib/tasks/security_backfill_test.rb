@@ -2,8 +2,6 @@
 
 require "test_helper"
 
-RakeTaskTestHelper.load_task("security:backfill_encryption", "security_backfill")
-
 class SecurityBackfillTest < ActiveSupport::TestCase
   # Follows the suite convention (see test/encryption_verification_test.rb):
   # runs only when explicit encryption keys are configured, e.g.
@@ -14,7 +12,8 @@ class SecurityBackfillTest < ActiveSupport::TestCase
   #   bin/rails test test/lib/tasks/security_backfill_test.rb
   setup do
     skip "Encryption not configured" unless LunchflowAccount.encryption_ready?
-    RakeTaskTestHelper.prepare("security:backfill_encryption")
+    Rails.application.load_tasks unless Rake::Task.task_defined?("security:backfill_encryption")
+    Rake::Task["security:backfill_encryption"].reenable
   end
 
   # Lunchflow is a representative provider model, chosen arbitrarily: the bug

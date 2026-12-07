@@ -1,10 +1,9 @@
 require "test_helper"
 
-RakeTaskTestHelper.load_task("data_migration:clear_stale_contribution_categories", "data_migration")
-
 class ClearStaleContributionCategoriesTaskTest < ActiveSupport::TestCase
   setup do
-    RakeTaskTestHelper.prepare("data_migration:clear_stale_contribution_categories")
+    Rails.application.load_tasks unless Rake::Task.task_defined?("data_migration:clear_stale_contribution_categories")
+    Rake::Task["data_migration:clear_stale_contribution_categories"].reenable
     @family = families(:dylan_family)
     @stale = stale_leg(accounts(:depository))
   end
