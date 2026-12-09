@@ -1746,6 +1746,10 @@ class Family::DataImporterTest < ActiveSupport::TestCase
       cost_basis: 200,
       cost_basis_source: "manual",
       cost_basis_locked: true,
+      cost_basis_carried: true,
+      cost_basis_locked_qty: 80,
+      cost_basis_locked_unit_cost: 190,
+      cost_basis_locked_at: Time.zone.parse("2024-01-16 09:30:00.123456"),
       security_locked: true
     )
 
@@ -1768,6 +1772,10 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal 200.0, imported_holding.cost_basis.to_f
     assert_equal "manual", imported_holding.cost_basis_source
     assert imported_holding.cost_basis_locked
+    assert imported_holding.cost_basis_carried, "a carried lock came back as the user's own"
+    assert_equal 80, imported_holding.cost_basis_locked_qty, "the lock came back covering every unit held"
+    assert_equal 190, imported_holding.cost_basis_locked_unit_cost, "the lock came back seeded from the shown figure"
+    assert_equal Time.zone.parse("2024-01-16 09:30:00.123456"), imported_holding.cost_basis_locked_at, "the lock came back knowing when it was set"
     assert imported_holding.security_locked
   end
 
@@ -2154,6 +2162,40 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal "ARCX", security.exchange_operating_mic
     assert_equal "US", security.country_code
     assert_equal "https://investor.vanguard.com", security.website_url
+  end
+
+  # A country with no recorded source (an older export) is trusted, as it is
+  # in the database; one the file says a provider gave replaces a hint.
+  test "an imported country keeps the source the file records" do
+    %w[HINTC HINTD].each do |ticker|
+      Security.create!(ticker: ticker, exchange_operating_mic: "ARCX", country_code: "GB", country_source: "user_hint")
+    end
+    holdings = [ [ "HINTA", "GB", nil ], [ "HINTB", "GB", "provider" ], [ "HINTC", "US", "provider" ], [ "HINTD", "US", nil ] ].map do |ticker, country, source|
+      {
+        type: "Holding",
+        data: {
+          id: "holding-#{ticker}", account_id: "inv-acct-1", security_id: "security-#{ticker}", ticker: ticker,
+          exchange_operating_mic: "ARCX", country_code: country, country_source: source,
+          date: "2024-01-15", qty: "1", price: "1", amount: "1", currency: "USD"
+        }.compact
+      }
+    end
+    ndjson = build_ndjson([
+      { type: "Account", data: { id: "inv-acct-1", name: "Investment Account", balance: "10", currency: "USD", accountable_type: "Investment" } },
+      *holdings
+    ])
+
+    Family::DataImporter.new(@family, ndjson).import!
+
+    stored = %w[HINTA HINTB HINTC HINTD].index_with do |ticker|
+      Security.find_by!(ticker: ticker).slice(:country_code, :country_source, :region).values
+    end
+    assert_equal({
+      "HINTA" => [ "GB", nil, "europe" ],
+      "HINTB" => [ "GB", "provider", "europe" ],
+      "HINTC" => [ "US", "provider", "north_america" ],
+      "HINTD" => [ "GB", "user_hint", nil ]
+    }, stored)
   end
 
   test "imports valuations" do
