@@ -24,16 +24,6 @@ on:
         required: false
         type: boolean
         default: false
-  push:
-    tags:
-      - 'v*'
-    branches:
-      - main
-    paths-ignore:
-      - 'charts/**'
-      - 'mobile/**'
-  schedule:
-    - cron: '30 1 * * *'
 
 env:
   REGISTRY: ghcr.io
